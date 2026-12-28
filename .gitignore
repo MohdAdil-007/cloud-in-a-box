@@ -1,0 +1,27 @@
+# Terraform local/sensitive state & provider cache
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Auto-generated Ansible inventory with live EC2 IP
+ansible/inventory.ini
+
+# SSH keys & certificates
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
