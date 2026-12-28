@@ -1,0 +1,51 @@
+---
+- name: Configure Cloud-in-a-Box Web Telemetry Server
+  hosts: webservers
+  become: true
+  gather_facts: true
+
+  vars:
+    deployed_by: "Mohammed Adil"
+
+  tasks:
+    - name: Install Nginx and cronie packages
+      ansible.builtin.dnf:
+        name:
+          - nginx
+          - cronie
+        state: present
+
+    - name: Enable and start crond and nginx services
+      ansible.builtin.service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - crond
+        - nginx
+
+    - name: Seed initial uptime log if not present
+      ansible.builtin.shell: "echo \"$(date '+%Y-%m-%d %H:%M:%S %Z') | $(uptime)\" > /usr/share/nginx/html/uptime.txt"
+      args:
+        creates: /usr/share/nginx/html/uptime.txt
+
+    - name: Configure persistent 1-minute uptime logger cron job
+      ansible.builtin.cron:
+        name: "Cloud-in-a-Box uptime logger"
+        minute: "*"
+        job: "echo \"$(date '+%Y-%m-%d %H:%M:%S %Z') | $(uptime)\" > /usr/share/nginx/html/uptime.txt"
+        user: root
+        state: present
+
+    - name: Deploy dynamic Jinja2 telemetry dashboard
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /usr/share/nginx/html/index.html
+        mode: "0644"
+      notify: Reload Nginx
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
