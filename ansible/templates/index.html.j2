@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud-in-a-Box | DevOps Telemetry Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #13203b 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 920px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .title h1 { font-size: 1.5rem; color: #f8fafc; }
+    .title p { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+    .badge {
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .value { font-size: 1.15rem; font-weight: 600; margin-top: 0.4rem; color: var(--accent); word-break: break-word; }
+    .uptime-box {
+      margin-top: 0.75rem;
+      background: #060a14;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      font-family: "Courier New", Courier, monospace;
+      color: var(--green);
+      font-size: 0.9rem;
+      overflow-x: auto;
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .section-head h2 { font-size: 1.05rem; color: #f8fafc; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1.1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-ghost { background: #1e293b; color: var(--text); font-size: 0.8rem; padding: 0.4rem 0.75rem; }
+    .game-area {
+      margin-top: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.9rem;
+      padding: 1.25rem;
+      background: #090f1d;
+      border: 1px dashed #263248;
+      border-radius: 10px;
+      text-align: center;
+    }
+    #reflex-btn {
+      width: 100%;
+      max-width: 360px;
+      padding: 1.1rem 1.5rem;
+      font-size: 1rem;
+      color: #0b1120;
+      background: var(--accent);
+    }
+    #reflex-btn.waiting { background: var(--yellow); color: #111827; }
+    #reflex-btn.alert { background: var(--red); color: #ffffff; }
+    .stats { font-size: 0.9rem; color: var(--muted); }
+    .stats strong { color: #f8fafc; }
+    footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div class="title">
+        <h1>Cloud-in-a-Box DevOps Dashboard</h1>
+        <p>Provisioned by Terraform &bull; Configured by Ansible &bull; Deployed by {{ deployed_by }}</p>
+      </div>
+      <span class="badge">&#9679; LIVE ON AWS EC2 (ap-south-1)</span>
+    </header>
+
+    <section class="grid" aria-label="Live Ansible System Facts">
+      <div class="card">
+        <div class="label">EC2 Hostname</div>
+        <div class="value">{{ ansible_hostname }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Operating System</div>
+        <div class="value">{{ ansible_distribution }} {{ ansible_distribution_version }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Private IPv4</div>
+        <div class="value">{{ ansible_default_ipv4.address }}</div>
+      </div>
+      <div class="card">
+        <div class="label">Hardware Specs</div>
+        <div class="value">{{ ansible_processor_vcpus }} vCPU / {{ ansible_memtotal_mb }} MB RAM</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Persistent Cron Uptime Log (<code>/uptime.txt</code>)</h2>
+        <button class="btn btn-ghost" type="button" onclick="loadUptime()">Refresh</button>
+      </div>
+      <pre id="uptime-output" class="uptime-box">Loading latest cron telemetry...</pre>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Incident Response Mini-Game (SRE Reflex Drill)</h2>
+      </div>
+      <p style="color: var(--muted); font-size: 0.88rem; margin-top: 0.4rem;">
+        Click start, wait for the yellow monitor button to flash <strong style="color: var(--red);">RED</strong>, and acknowledge the alert as fast as possible.
+      </p>
+      <div class="game-area">
+        <button id="reflex-btn" class="btn" type="button">Start Alert Drill</button>
+        <div class="stats" id="game-status">Ready for next SEV-1 simulation.</div>
+        <div class="stats">Last Reaction: <strong id="last-score">--</strong> ms &bull; Best: <strong id="best-score">--</strong> ms</div>
+      </div>
+    </section>
+
+    <footer>
+      Automated IaC &amp; Configuration Management &bull; Nginx + Cronie + Jinja2
+    </footer>
+  </main>
+
+  <script>
+    async function loadUptime() {
+      const box = document.getElementById("uptime-output");
+      try {
+        const res = await fetch("/uptime.txt?t=" + Date.now());
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        box.textContent = (await res.text()).trim();
+      } catch (err) {
+        box.textContent = "Unable to read /uptime.txt (" + err.message + ")";
+      }
+    }
+    loadUptime();
+    setInterval(loadUptime, 15000);
+
+    const reflexBtn = document.getElementById("reflex-btn");
+    const statusEl = document.getElementById("game-status");
+    const lastEl = document.getElementById("last-score");
+    const bestEl = document.getElementById("best-score");
+
+    let state = "idle";
+    let timerId = null;
+    let alertStart = 0;
+    let bestScore = localStorage.getItem("cloud_in_a_box_best_ms");
+    if (bestScore) bestEl.textContent = bestScore;
+
+    reflexBtn.addEventListener("click", () => {
+      if (state === "idle") {
+        state = "waiting";
+        reflexBtn.className = "btn waiting";
+        reflexBtn.textContent = "Monitoring... Wait for RED!";
+        statusEl.textContent = "Watching production metrics...";
+        const delay = 1500 + Math.random() * 3000;
+        timerId = setTimeout(() => {
+          state = "alert";
+          alertStart = performance.now();
+          reflexBtn.className = "btn alert";
+          reflexBtn.textContent = "SEV-1 ALERT! CLICK NOW!";
+          statusEl.textContent = "Incident triggered — acknowledge immediately!";
+        }, delay);
+      } else if (state === "waiting") {
+        clearTimeout(timerId);
+        state = "idle";
+        reflexBtn.className = "btn";
+        reflexBtn.textContent = "Play Again";
+        statusEl.textContent = "False alarm! You clicked before the alert fired.";
+      } else if (state === "alert") {
+        const reaction = Math.round(performance.now() - alertStart);
+        state = "idle";
+        reflexBtn.className = "btn";
+        reflexBtn.textContent = "Play Again";
+        lastEl.textContent = reaction;
+        statusEl.textContent = "Incident acknowledged in " + reaction + " ms!";
+        if (!bestScore || reaction < Number(bestScore)) {
+          bestScore = String(reaction);
+          localStorage.setItem("cloud_in_a_box_best_ms", bestScore);
+          bestEl.textContent = bestScore;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
